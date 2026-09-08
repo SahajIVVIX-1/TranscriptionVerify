@@ -98,6 +98,25 @@ class TestTranscriptionVerify(unittest.TestCase):
         self.assertEqual(cropped.width(), 200)
         self.assertEqual(cropped.height(), 100)
 
+    def test_left_margin_anchoring(self):
+        from transcription_verify.core.engine import layout_line_elastic
+        from transcription_verify.core.visual_match import fit_font_to_width
+
+        # Dummy baseline and scan_gray
+        baseline = {"y_top": 100, "y_bot": 190, "height": 90}
+        scan_gray = np.ones((300, 3000), dtype=np.uint8) * 240
+        # Put ink at x=800..2500
+        scan_gray[100:190, 800:2500] = 50
+
+        text = "-मजादिवन्द्यः॥पुरुनिर्वृतिमापसर्वथातंहरिकृष्णंपितरंनमामिभक्त्या"
+        font, ox, oy, scale, spans, ink_ext = layout_line_elastic(
+            text, baseline, col_x0=500, col_x1=2800, scan_gray=scan_gray
+        )
+        # origin_x must anchor directly to detected ink_x0 without artificial rightward centering
+        self.assertEqual(ox, float(ink_ext[0]))
+        # first span draw_x must be at ox
+        self.assertEqual(spans[0]["draw_x"], int(ox))
+
 
 if __name__ == "__main__":
     unittest.main()

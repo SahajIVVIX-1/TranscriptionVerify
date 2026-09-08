@@ -46,7 +46,7 @@ WEB_MAX = 1800
 MAX_X_SHIFT = 120
 MAX_Y_SHIFT = 18
 ELASTIC_MIN = 0.85
-ELASTIC_MAX = 1.12
+ELASTIC_MAX = 1.25
 REGION_GAP = 0  # pace: one region per akshara (no word-merge); thorough uses chunks
 # Soft-suppress lone punctuation when residual is low (pace mode only)
 PUNCT_CHARS = set("।॥॰-=—–‐‑_.,;:!?\"'()[]{}…·")
@@ -303,7 +303,7 @@ def layout_line_elastic(
     # Mild elastic only — large stretch warps glyphs and creates false suspects
     raw_scale = target_w / natural_w
     if raw_scale > 1.0:
-        scale = float(np.clip(1.0 + 0.35 * (raw_scale - 1.0), 1.0, ELASTIC_MAX))
+        scale = float(np.clip(raw_scale, 1.0, ELASTIC_MAX))
     else:
         scale = float(np.clip(raw_scale, ELASTIC_MIN, 1.0))
     scaled_w = natural_w * scale
@@ -311,8 +311,8 @@ def layout_line_elastic(
     probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
     bbox = probe.textbbox((0, 0), text, font=font)
     th = bbox[3] - bbox[1]
-    # Center scaled line within ink extent
-    origin_x = float(ink_x0 + max(0.0, (target_w - scaled_w) / 2.0))
+    # Anchor directly to left ink margin (manuscript lines are left-aligned, not centered)
+    origin_x = float(ink_x0)
     origin_y = float(baseline["y_top"] + max(0, (baseline["height"] - th) // 2) - bbox[1])
 
     spans: list[dict] = []
@@ -1146,8 +1146,8 @@ def run_verify(
     out_dir.mkdir(parents=True, exist_ok=True)
     crops_dir = out_dir / "crops"
     glyphs_dir = out_dir / "expected"
-    crops_dir.mkdir(exist_ok=True)
-    glyphs_dir.mkdir(exist_ok=True)
+    crops_dir.mkdir(parents=True, exist_ok=True)
+    glyphs_dir.mkdir(parents=True, exist_ok=True)
 
     # Fresh verify clears prior session unless keep_session
     session_path = out_dir / "session.json"

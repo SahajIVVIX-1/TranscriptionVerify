@@ -206,19 +206,18 @@ def detect_line_baselines(gray: np.ndarray, x0: int, x1: int) -> list[dict]:
 
 
 def fit_font_to_width(text: str, max_width: int, target_height: int) -> ImageFont.FreeTypeFont:
-    """Shrink-only fit: start from line height, never grow past it."""
-    size = max(14, int(target_height * 0.70))
+    """Fit font size to match line height and max width without exceeding bounds."""
+    max_size = min(120, max(14, int(target_height * 0.88)))
     probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
-    font = pick_font(size)
-    for _ in range(20):
+    fallback_font = pick_font(max(14, int(target_height * 0.70)))
+    for size in range(max_size, 11, -2):
+        font = pick_font(size)
         bbox = probe.textbbox((0, 0), text, font=font)
         tw = bbox[2] - bbox[0]
         th = bbox[3] - bbox[1]
-        if tw <= max_width and th <= target_height * 1.05:
-            break
-        size = max(11, size - 2)
-        font = pick_font(size)
-    return font
+        if tw <= max_width and th <= target_height * 1.08:
+            return font
+    return fallback_font
 
 
 def render_clone_page(
