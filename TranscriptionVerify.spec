@@ -14,7 +14,7 @@ a = Analysis(
     binaries=[],
     datas=[
         ('assets/fonts', 'assets/fonts'),
-        ('fonts', 'fonts'),
+        ('assets/fonts', 'fonts'),
         ('samples', 'samples'),
     ],
     hiddenimports=[

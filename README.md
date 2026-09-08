@@ -37,10 +37,8 @@ TranscriptionVerify/
 ├── app_paths.py                     # Backward-compatibility path shim
 ├── img_ops.py                       # Backward-compatibility image ops shim
 ├── smoke_test.py                    # Pre-build validation test
-├── TranscriptionVerify.spec         # PyInstaller specification for one-dir build
-├── run_app.bat                      # Top-level one-click launcher (Windows)
-├── run_app.sh                       # Top-level launcher (Linux / macOS)
-├── BUILD_EXE.bat                    # One-click PyInstaller build script (Windows)
+├── run_app.bat                      # One-click launcher (Windows)
+├── build_app.bat                    # One-click PyInstaller build script (Windows)
 │
 ├── src/
 │   └── transcription_verify/
@@ -154,10 +152,10 @@ This generates:
 
 ## Building the Portable Windows Executable (.exe)
 
-Double-click **`BUILD_EXE.bat`** or run:
+Double-click **`build_app.bat`** or run:
 
 ```cmd
-BUILD_EXE.bat
+build_app.bat
 ```
 
 The build script will:
