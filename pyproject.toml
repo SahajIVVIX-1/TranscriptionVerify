@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcription-verify"
+version = "0.2.0"
+description = "Typed-first, human-in-the-loop manuscript verification desktop application for Devanagari manuscripts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Sahaj S." }
+]
+keywords = ["devanagari", "manuscript", "ocr", "transcription", "verification", "pyside6", "computer-vision"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+]
+
+dependencies = [
+    "PySide6>=6.6.0,<6.9",
+    "numpy>=1.24,<2.1",
+    "opencv-python-headless>=4.8,<4.12",
+    "Pillow>=10.0,<12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pyinstaller>=6.3,<6.15",
+    "pyinstaller-hooks-contrib>=2024.0",
+]
+
+[project.scripts]
+transcription-verify = "transcription_verify.ui.desktop_app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
