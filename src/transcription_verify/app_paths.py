@@ -50,8 +50,17 @@ def get_fonts_dirs() -> list[Path]:
 def resolve_sample_scan() -> Path:
     """Locate sample manuscript image."""
     root = writable_root()
+    samples_dir = root / "samples"
+    if samples_dir.is_dir():
+        for name in ("01.jpeg", "01a.jpg.jpeg", "sample_manuscript.jpg"):
+            cand = samples_dir / name
+            if cand.exists():
+                return cand
+        for p in samples_dir.iterdir():
+            if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"):
+                return p
     candidates = [
-        root / "samples" / "sample_manuscript.jpg",
+        root / "samples" / "01.jpeg",
         root / "samples" / "01a.jpg.jpeg",
         root / "01a.jpg.jpeg",
     ]
@@ -61,15 +70,39 @@ def resolve_sample_scan() -> Path:
     return candidates[0]
 
 
-def resolve_sample_typed() -> Path:
+def resolve_sample_typed(scan_path: str | Path | None = None) -> Path:
     """Locate sample typed transcription text."""
     root = writable_root()
+    samples_dir = root / "samples"
+    if scan_path:
+        stem = Path(scan_path).name.split(".")[0]
+        matched = samples_dir / f"{stem}_Transcription.txt"
+        if matched.exists():
+            return matched
+
+    if samples_dir.is_dir():
+        for name in (
+            "01_Transcription.txt",
+            "01a_Transcription.txt",
+            "sample_transcription.txt",
+            "New Text Document.txt",
+        ):
+            cand = samples_dir / name
+            if cand.exists():
+                return cand
+        for p in samples_dir.glob("*_Transcription.txt"):
+            return p
+        for p in samples_dir.glob("*.txt"):
+            return p
+
     candidates = [
+        root / "samples" / "01_Transcription.txt",
+        root / "samples" / "01a_Transcription.txt",
         root / "samples" / "sample_transcription.txt",
         root / "samples" / "New Text Document.txt",
-        root / "New Text Document.txt",
     ]
     for c in candidates:
         if c.exists():
             return c
     return candidates[0]
+

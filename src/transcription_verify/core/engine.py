@@ -60,14 +60,41 @@ SLIDER_CAP_MIN = 3
 SLIDER_CAP_MAX = 10
 
 
-ProgressCb = Callable[[str], None] | None
+def get_image_base_name(image_path: str | Path | None) -> str:
+    """Extract clean base name from image path, stripping compound/known extensions.
+
+    Examples:
+        '01a.jpg.jpeg' -> '01a'
+        '01.jpeg' -> '01'
+        'page_05.png' -> 'page_05'
+        'manuscript_scan.tif' -> 'manuscript_scan'
+    """
+    if not image_path:
+        return "manuscript"
+    stem = Path(image_path).name
+    known_exts = {".jpeg", ".jpg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
+    changed = True
+    while changed:
+        changed = False
+        s_path = Path(stem)
+        if s_path.suffix.lower() in known_exts:
+            stem = s_path.stem
+            changed = True
+    return stem
 
 
 def _progress(cb: ProgressCb, msg: str) -> None:
     if cb:
         cb(msg)
     else:
-        print(msg)
+        try:
+            print(msg)
+        except UnicodeEncodeError:
+            try:
+                sys.stdout.buffer.write(msg.encode("utf-8", errors="replace") + b"\n")
+                sys.stdout.buffer.flush()
+            except Exception:
+                print(msg.encode("ascii", errors="replace").decode("ascii"))
 
 
 def split_aksharas(text: str) -> list[str]:
@@ -863,6 +890,7 @@ def save_corrections_payload(
     payload: dict,
     out_dir: Path | None = None,
     typed_path: Path | None = None,
+    scan_path: str | Path | None = None,
 ) -> dict:
     """Persist session + corrected typed text from UI export payload."""
     out_dir = Path(out_dir or OUT_DIR)
@@ -879,6 +907,7 @@ def save_corrections_payload(
         "hard_ink_ids": hard_ink_ids,
         "fixes": fixes,
         "typed_path": str(typed_path),
+        "scan_path": str(scan_path) if scan_path else payload.get("scan_path"),
     }
     (out_dir / "session.json").write_text(
         json.dumps(session, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -908,6 +937,18 @@ def save_corrections_payload(
             text = "\n".join(corrected_lines) + "\n"
     else:
         text = typed_path.read_text(encoding="utf-8") if typed_path.exists() else ""
+
+    # Generate image_name_Transcription.txt matching scan image
+    scan_ref = scan_path or payload.get("scan_path") or payload.get("scan")
+    if not scan_ref and (out_dir / "verify_data.json").exists():
+        try:
+            v_data = json.loads((out_dir / "verify_data.json").read_text(encoding="utf-8"))
+            scan_ref = v_data.get("scan")
+        except Exception:
+            pass
+    base_name = get_image_base_name(scan_ref) if scan_ref else "typed"
+    named_transcription = out_dir / f"{base_name}_Transcription.txt"
+    named_transcription.write_text(text, encoding="utf-8")
 
     corrected_path = out_dir / "typed_corrected.txt"
     corrected_path.write_text(text, encoding="utf-8")
@@ -1360,6 +1401,11 @@ def run_verify(
         )
     (out_dir / "suspects.tsv").write_text("\n".join(lines_txt) + "\n", encoding="utf-8")
 
+    # Generate image_name_Transcription.txt in output directory
+    base_name = get_image_base_name(scan_path)
+    transcription_file = out_dir / f"{base_name}_Transcription.txt"
+    transcription_file.write_text(typed_full, encoding="utf-8")
+
     _progress(
         progress_cb,
         f"Done — {len(regions)} regions / {len(suspects)} suspects / {len(aksharas)} aksharas "
@@ -1368,6 +1414,7 @@ def run_verify(
     return {
         "out_dir": str(out_dir),
         "verify_js": str(out_dir / "verify_data.js"),
+        "transcription_txt": str(transcription_file),
         "summary": data["summary"],
         "data": data,
     }

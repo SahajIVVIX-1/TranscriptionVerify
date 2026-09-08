@@ -1042,6 +1042,7 @@ class TranscriptionVerifyApp(QMainWindow):
                 accepted.append(a["id"])
         return {
             "typed_path": self.data.get("typed_path") or (str(self.typed_path) if self.typed_path else None),
+            "scan_path": self.data.get("scan") or (str(self.scan_path) if self.scan_path else None),
             "accepted_ids": accepted,
             "hard_ink_ids": sorted(self.hard_ink_ids),
             "fixes": self.fixes,
@@ -1061,8 +1062,9 @@ class TranscriptionVerifyApp(QMainWindow):
             return
         try:
             typed = Path(payload.get("typed_path") or self.typed_path or "")
+            scan = Path(payload.get("scan_path") or self.scan_path or "")
             result = save_corrections_payload(
-                payload, out_dir=ROOT / "verify_out", typed_path=typed
+                payload, out_dir=ROOT / "verify_out", typed_path=typed, scan_path=scan
             )
             # persist current data json too
             if self.data:

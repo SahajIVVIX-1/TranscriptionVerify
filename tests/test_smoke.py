@@ -50,6 +50,18 @@ class TestTranscriptionVerify(unittest.TestCase):
         self.assertTrue(scan.exists(), f"Sample scan should exist: {scan}")
         self.assertTrue(typed.exists(), f"Sample text should exist: {typed}")
 
+    def test_image_base_name_and_transcription_naming(self):
+        from transcription_verify.core.engine import get_image_base_name
+
+        self.assertEqual(get_image_base_name("01a.jpg.jpeg"), "01a")
+        self.assertEqual(get_image_base_name("01.jpeg"), "01")
+        self.assertEqual(get_image_base_name("page_05.png"), "page_05")
+        self.assertEqual(get_image_base_name("manuscript_scan.tif"), "manuscript_scan")
+        self.assertEqual(get_image_base_name(Path("samples/01a.jpg.jpeg")), "01a")
+        self.assertEqual(get_image_base_name(Path("samples/01.jpeg")), "01")
+        self.assertEqual(f"{get_image_base_name('01a.jpg.jpeg')}_Transcription.txt", "01a_Transcription.txt")
+        self.assertEqual(f"{get_image_base_name('01.jpeg')}_Transcription.txt", "01_Transcription.txt")
+
 
 if __name__ == "__main__":
     unittest.main()
