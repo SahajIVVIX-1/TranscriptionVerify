@@ -62,6 +62,42 @@ class TestTranscriptionVerify(unittest.TestCase):
         self.assertEqual(f"{get_image_base_name('01a.jpg.jpeg')}_Transcription.txt", "01a_Transcription.txt")
         self.assertEqual(f"{get_image_base_name('01.jpeg')}_Transcription.txt", "01_Transcription.txt")
 
+    def test_isolated_region_render(self):
+        from transcription_verify.core.engine import render_isolated_region_image
+        from transcription_verify.ui.desktop_app import make_aligned_rendered_pixmap
+        from PySide6.QtWidgets import QApplication
+
+        # 1. PIL-based isolated render
+        text = "न्तिनहियंदिव्योऽप्य"
+        img = render_isolated_region_image(text, target_w=300, target_h=80)
+        self.assertGreaterEqual(img.width, 300)
+        self.assertGreaterEqual(img.height, 80)
+        arr = np.array(img.convert("L"))
+        # Verify edge columns are clean parchment background (no neighbor ink bleed)
+        self.assertGreater(arr[:, 0].min(), 200)
+        self.assertGreater(arr[:, -1].min(), 200)
+
+        # 2. PySide6 pixmap isolated render
+        app = QApplication.instance() or QApplication([])
+        pm = make_aligned_rendered_pixmap(text, w=300, h=80)
+        self.assertFalse(pm.isNull())
+        self.assertGreaterEqual(pm.width(), 300)
+        self.assertGreaterEqual(pm.height(), 80)
+
+    def test_crop_pixmap_exact(self):
+        from transcription_verify.ui.desktop_app import crop_pixmap
+        from PySide6.QtGui import QPixmap, QColor
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance() or QApplication([])
+        src = QPixmap(1000, 500)
+        src.fill(QColor("#ffffff"))
+        bbox = [100, 50, 300, 150]
+        # pad=0 must produce exactly (300-100)=200 by (150-50)=100
+        cropped = crop_pixmap(src, bbox, canvas_w=1000, canvas_h=500, pad=0)
+        self.assertEqual(cropped.width(), 200)
+        self.assertEqual(cropped.height(), 100)
+
 
 if __name__ == "__main__":
     unittest.main()

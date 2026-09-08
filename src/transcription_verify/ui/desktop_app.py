@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QColor,
     QDesktopServices,
     QFont,
+    QImage,
     QKeySequence,
     QPainter,
     QPen,
@@ -66,6 +67,7 @@ from transcription_verify.core.engine import (
     build_regions,
     flag_suspects,
     materialize_region_assets,
+    render_isolated_region_image,
     run_verify,
     save_corrections_payload,
     write_verify_js,
@@ -94,7 +96,7 @@ def load_pixmap(path: Path | str | None) -> QPixmap:
     return QPixmap(str(p))
 
 
-def crop_pixmap(src: QPixmap, bbox: list[int], canvas_w: int, canvas_h: int, pad: int = 10) -> QPixmap:
+def crop_pixmap(src: QPixmap, bbox: list[int], canvas_w: int, canvas_h: int, pad: int = 0) -> QPixmap:
     """Crop using canvas (full-res) coords mapped onto whatever pixmap size we have."""
     if src.isNull() or not bbox or canvas_w <= 0 or canvas_h <= 0:
         return QPixmap()
@@ -106,6 +108,28 @@ def crop_pixmap(src: QPixmap, bbox: list[int], canvas_w: int, canvas_h: int, pad
     rw = max(1, int((x1 - x0 + 2 * pad) * sx))
     rh = max(1, int((y1 - y0 + 2 * pad) * sy))
     return src.copy(rx, ry, min(rw, src.width() - rx), min(rh, src.height() - ry))
+
+
+def make_aligned_rendered_pixmap(text: str, w: int = 240, h: int = 96) -> QPixmap:
+    """Render region text in complete isolation on manuscript parchment — zero neighbor bleeding."""
+    try:
+        img = render_isolated_region_image(text, target_w=w, target_h=h)
+        data = img.tobytes("raw", "RGB")
+        qimg = QImage(data, img.width, img.height, img.width * 3, QImage.Format_RGB888)
+        return QPixmap.fromImage(qimg)
+    except Exception:
+        pm = QPixmap(max(60, w), max(40, h))
+        pm.fill(QColor("#f4ede1"))
+        p = QPainter(pm)
+        f = QFont("Noto Serif Devanagari")
+        if not f.exactMatch():
+            f = QFont("Sanskrit 2003")
+        f.setPixelSize(max(18, int(h * 0.55)))
+        p.setFont(f)
+        p.setPen(QColor("#241a12"))
+        p.drawText(pm.rect(), Qt.AlignCenter, text or "?")
+        p.end()
+        return pm
 
 
 def make_expected_pixmap(text: str, w: int = 200, h: int = 96) -> QPixmap:
@@ -774,11 +798,14 @@ class TranscriptionVerifyApp(QMainWindow):
     def _show_detail(self, r: dict) -> None:
         cw, ch = self._canvas_wh
         bbox = r.get("bbox") or [0, 0, 1, 1]
-        # ALWAYS live-crop from full-res images using the same bbox as the red tag
-        # (stored crop files can be stale / first-akshara-only and cause mismatch)
-        scan_c = crop_pixmap(self._scan_pm, bbox, cw, ch, pad=12)
-        rend_c = crop_pixmap(self._rend_pm, bbox, cw, ch, pad=12)
-        exp = make_expected_pixmap(r.get("text") or "?", w=max(160, 28 * max(1, len(r.get("text") or ""))))
+        # Crop scan strictly matching the red region tag (pad=0 prevents neighbor bleeding)
+        scan_c = crop_pixmap(self._scan_pm, bbox, cw, ch, pad=0)
+        box_w = max(1, bbox[2] - bbox[0])
+        box_h = max(1, bbox[3] - bbox[1])
+        text = r.get("text") or "?"
+        # Dedicated clean render of only this region's text — zero neighbor bleeding
+        rend_c = make_aligned_rendered_pixmap(text, w=box_w, h=box_h)
+        exp = make_expected_pixmap(text, w=max(160, 28 * max(1, len(text))))
 
         def set_lab(lab: QLabel, pm: QPixmap, title: str):
             if pm.isNull():

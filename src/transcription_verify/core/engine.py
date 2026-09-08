@@ -320,15 +320,17 @@ def layout_line_elastic(
     for a in advances:
         aw = a["advance"] * scale
         lb = a["bbox_local"]
-        gw = max(1.0, (lb[2] - lb[0]) * scale)
-        x0 = int(round(cx))
-        x1 = int(round(cx + gw))
+        draw_x = int(round(cx))
+        # Ink boundaries accounting for local bounding box offsets (including negative left overhangs)
+        x0 = max(0, int(round(cx + float(lb[0]) * scale)))
+        x1 = max(x0 + 1, int(round(cx + float(lb[2]) * scale)))
         y0s = int(round(origin_y + lb[1]))
         y1s = int(round(origin_y + lb[3]))
         spans.append(
             {
                 "index": a["index"],
                 "text": a["text"],
+                "draw_x": draw_x,
                 "x0": x0,
                 "x1": x1,
                 "y0": y0s,
@@ -356,7 +358,8 @@ def render_aligned_line(
     for sp in spans:
         ch = sp["text"]
         fill = red_ink if (ch == "॥" or ch in "०१२३४५६७८९") else ink_rgb
-        draw.text((sp["x0"], origin_y), ch, font=font, fill=fill)
+        draw_x = sp.get("draw_x", sp["x0"])
+        draw.text((draw_x, origin_y), ch, font=font, fill=fill)
     return np.array(ImageOps.grayscale(page))
 
 
@@ -751,6 +754,55 @@ def render_expected_glyph(text: str, out_path: Path, size: int = 72) -> None:
     img.save(out_path)
 
 
+def render_isolated_region_image(
+    text: str,
+    target_w: int = 200,
+    target_h: int = 80,
+    font_size: int | None = None,
+) -> Image.Image:
+    """Render a region's Devanagari text in complete isolation on manuscript parchment.
+
+    Guarantees 0% neighbor character bleed while ensuring 100% of region glyphs and matras are visible.
+    """
+    w = max(120, target_w)
+    h = max(60, target_h)
+    bg_color = (244, 237, 225)  # manuscript parchment tone
+    ink_color = (36, 26, 18)    # manuscript charcoal/brown ink
+
+    if font_size is None:
+        font_size = max(24, int(h * 0.60))
+    font = vm.pick_font(font_size)
+
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    bbox = probe.textbbox((0, 0), text or " ", font=font)
+    tw = max(1, bbox[2] - bbox[0])
+    th = max(1, bbox[3] - bbox[1])
+
+    pad_x = 16
+    pad_y = 10
+    final_w = max(w, tw + pad_x * 2)
+    final_h = max(h, th + pad_y * 2)
+
+    patch = Image.new("RGB", (final_w, final_h), bg_color)
+    draw = ImageDraw.Draw(patch)
+
+    draw_x = (final_w - tw) // 2 - bbox[0]
+    draw_y = (final_h - th) // 2 - bbox[1]
+    draw.text((draw_x, draw_y), text or " ", font=font, fill=ink_color)
+    return patch
+
+
+def render_isolated_region(
+    text: str,
+    out_path: Path,
+    target_wh: tuple[int, int] | None = None,
+) -> None:
+    tw = target_wh[0] if target_wh else 200
+    th = target_wh[1] if target_wh else 80
+    img = render_isolated_region_image(text, target_w=tw, target_h=th)
+    img.save(out_path)
+
+
 def materialize_region_assets(
     regions: list[dict],
     out_dir: Path,
@@ -774,22 +826,23 @@ def materialize_region_assets(
     h, w = scan_rgb.shape[:2]
     for r in regions:
         x0b, y0, x1b, y1 = [int(v) for v in r["bbox"]]
-        pad = 10
-        cx0, cy0 = max(0, x0b - pad), max(0, y0 - pad)
-        cx1, cy1 = min(w, x1b + pad), min(h, y1 + pad)
+        # Exact scan crop strictly matching the region bounding box (no neighbor bleed)
+        cx0, cy0 = max(0, x0b), max(0, y0)
+        cx1, cy1 = min(w, x1b), min(h, y1)
         name = f"{r['id']}.png"
         crop = scan_rgb[cy0:cy1, cx0:cx1]
         if crop.size:
             Image.fromarray(crop).save(regions_dir / name)
         r["crop"] = f"verify_out/regions/{name}"
-        if render_rgb is not None:
-            rh, rw = render_rgb.shape[:2]
-            rcx1, rcy1 = min(rw, cx1), min(rh, cy1)
-            rend_crop = render_rgb[cy0:rcy1, cx0:rcx1]
-            rend_name = f"{r['id']}_rend.png"
-            if rend_crop.size:
-                Image.fromarray(rend_crop).save(regions_dir / rend_name)
-            r["rendered"] = f"verify_out/regions/{rend_name}"
+
+        # Clean isolated rendered image — zero neighbor characters on canvas
+        rend_name = f"{r['id']}_rend.png"
+        rend_path = regions_dir / rend_name
+        box_w = max(1, x1b - x0b)
+        box_h = max(1, y1 - y0)
+        render_isolated_region(r.get("text") or "?", rend_path, target_wh=(box_w, box_h))
+        r["rendered"] = f"verify_out/regions/{rend_name}"
+
         label = r["text"][:16] + ("…" if len(r.get("text") or "") > 16 else "")
         exp_path = regions_dir / f"{r['id']}_exp.png"
         render_expected_glyph(label or "?", exp_path, size=96)
