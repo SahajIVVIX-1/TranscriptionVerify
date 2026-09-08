@@ -506,21 +506,6 @@ class TranscriptionVerifyApp(QMainWindow):
         )
         if path:
             self.scan_path = Path(path)
-            # Auto-detect matching transcription file if present
-            from transcription_verify.core.engine import get_image_base_name
-            base_name = get_image_base_name(self.scan_path)
-            parent = self.scan_path.parent
-            candidates = [
-                parent / f"{base_name}_Transcription.txt",
-                parent / f"{base_name}.txt",
-                ROOT / "samples" / f"{base_name}_Transcription.txt",
-                ROOT / "samples" / f"{base_name}.txt",
-                ROOT / f"{base_name}_Transcription.txt",
-            ]
-            for cand in candidates:
-                if cand.is_file():
-                    self.typed_path = cand
-                    break
             self._update_path_labels()
 
     def pick_typed(self) -> None:
