@@ -52,9 +52,9 @@ echo [*] Step 2/4: Cleaning previous builds...
 if exist "build" rmdir /s /q "build"
 if exist "dist\TranscriptionVerify" rmdir /s /q "dist\TranscriptionVerify"
 
-set "RELEASES_DIR=Releases"
-set "OUTDIR=%RELEASES_DIR%\TranscriptionVerify_v%VERSION%"
-if not exist "%RELEASES_DIR%" mkdir "%RELEASES_DIR%"
+set "RELEASES_DIR=releases"
+set "OUTDIR=%releases_DIR%\TranscriptionVerify_v%VERSION%"
+if not exist "%releases_DIR%" mkdir "%releases_DIR%"
 if exist "%OUTDIR%" rmdir /s /q "%OUTDIR%"
 
 echo.
